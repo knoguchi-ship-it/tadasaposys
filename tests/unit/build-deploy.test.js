@@ -5,7 +5,7 @@
 'use strict';
 
 const { stripDevOnly, extractApp, escapeInline, assertAscii, assertNoAstral, assertNoScriptTagInJs } = require('../../tools/build');
-const { preflight, claspArgs } = require('../../tools/deploy');
+const { preflight, claspArgs, deploymentVersion } = require('../../tools/deploy');
 
 describe('本番ビルド', () => {
   test('build:dev-only ブロックを除去し、それ以外は残す', () => {
@@ -157,5 +157,23 @@ describe('clasp の引数', () => {
   });
   test('user がなければ既定アカウント（引数はそのまま）', () => {
     expect(claspArgs({ production: id }, ['push', '--force'])).toEqual(['push', '--force']);
+  });
+  test('空白・シェル記号を含む引数は拒否する（Windows で引数が分割され clasp deploy が空振りした事故の再発防止）', () => {
+    expect(() => claspArgs({ production: id }, ['deploy', '-i', id, '-d', 'v1.14.0 ee55635'])).toThrow();
+    expect(() => claspArgs({ production: id }, ['deploy', '-d', 'v1&calc'])).toThrow();
+    expect(claspArgs({ production: id }, ['deploy', '-i', id, '-d', 'v1.14.0-ee55635'])).toEqual(['deploy', '-i', id, '-d', 'v1.14.0-ee55635']);
+  });
+});
+
+describe('デプロイ事後検査（clasp deployments の版番号）', () => {
+  const id = 'AKfycb' + 'x'.repeat(40);
+  const other = 'AKfycb' + 'y'.repeat(40);
+  const out = ['Found 3 deployments.', `- ${other} @HEAD `, `- ${other} @166 - test`, `- ${id} @159 - v1.12.13`].join('\n');
+  test('固定 deploymentId の行から @nn を読む', () => {
+    expect(deploymentVersion(out, id)).toBe(159);
+  });
+  test('見つからなければ null（成功扱いにしない）', () => {
+    expect(deploymentVersion(out, 'AKfycb' + 'z'.repeat(40))).toBeNull();
+    expect(deploymentVersion('', id)).toBeNull();
   });
 });

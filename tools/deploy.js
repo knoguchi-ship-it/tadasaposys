@@ -11,6 +11,8 @@
  * 5. clasp push --force → clasp deploy -i <固定 deploymentId>（-i なしの新規デプロイは構造的に起きない）
  *    .clasp.deploy.json に user（clasp の名前付き認証。例 "formbot"）があれば、両方に --user <user> を付ける
  *    （clasp の既定アカウントが本番 GAS の権限を持たない作業者向け。省略時は既定アカウント）
+ * 6. 事後検査: clasp deployments で固定 deploymentId の版番号（@nn）が上がったことを確認する
+ *    （clasp は引数エラーでも終了コード 0 を返すことがあるため、終了コードだけで成功と判断しない）
  *
  * 本番の識別子はこのファイルに書かない。deploymentId は Git 対象外の .clasp.deploy.json から読む。
  */
@@ -64,10 +66,30 @@ function preflight({ manifest, claspJson, deployJson, gitStatus }) {
   return errors;
 }
 
-/** clasp に渡す引数（純粋関数。単体テスト対象）。user があれば先頭に --user を付ける */
+/** clasp に渡す引数（純粋関数。単体テスト対象）。user があれば先頭に --user を付ける。
+ *  Windows では shell 経由で実行し引数を引用しないため、空白・シェル記号を含む引数は拒否する
+ *  （v1.14.0 初回反映で説明文の空白が引数を分割し、clasp deploy が失敗したのに成功扱いになった） */
 function claspArgs(deployJson, args) {
   const user = deployJson && deployJson.user;
-  return (user ? ['--user', String(user)] : []).concat(args);
+  const all = (user ? ['--user', String(user)] : []).concat(args);
+  const bad = all.filter((a) => !/^[A-Za-z0-9_.@:=\/-]+$/.test(String(a)));
+  if (bad.length) throw new Error('clasp の引数に空白・記号を含めない: ' + bad.join(' | '));
+  return all;
+}
+
+/** clasp deployments の出力から、指定 deploymentId の版番号を読む（純粋関数。単体テスト対象）。なければ null */
+function deploymentVersion(output, id) {
+  const line = String(output || '').split(/\r?\n/).find((l) => l.includes(id));
+  const m = line && line.match(/@(\d+)/);
+  return m ? Number(m[1]) : null;
+}
+
+/** clasp deployments を実行して本番の版番号を返す */
+function currentDeploymentVersion(deployJson) {
+  const r = spawnSync('clasp', claspArgs(deployJson, ['deployments']), {
+    cwd: ROOT, encoding: 'utf8', shell: process.platform === 'win32',
+  });
+  return deploymentVersion((r.stdout || '') + (r.stderr || ''), deployJson.production);
 }
 
 function readJsonOrNull(f) {
@@ -122,4 +144,4 @@ async function main() {
 }
 
 if (require.main === module) main();
-module.exports = { preflight, claspArgs };
+module.exports = { preflight, claspArgs, deploymentVersion };
