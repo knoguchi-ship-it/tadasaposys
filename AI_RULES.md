@@ -380,6 +380,7 @@ npm run check                    # ドキュメント同期チェック
 # 準備（初回のみ・各自の手元）
 #  a. .clasp.json に "rootDir": "dist" を設定（Git 対象外のローカルファイル）
 #  b. .clasp.deploy.json に {"production": "<DEPLOYMENT_ID>"}（Git 対象外）
+#     既定の clasp アカウントに本番権限がなければ "user": "<CLASP_USER>" も（clasp --user で実行される）
 #  c. GAS「プロジェクトの設定 → スクリプト プロパティ」に SPREADSHEET_ID（ADR-014）
 
 # 1. master を最新にし、作業ツリーをクリーンにする（未コミットがあると止まる）
