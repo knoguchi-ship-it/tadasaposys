@@ -77,6 +77,11 @@ function claspArgs(deployJson, args) {
   return all;
 }
 
+/** デプロイの説明文（純粋関数。単体テスト対象）。空白を入れない（Windows の shell で引数が分かれる） */
+function deployDescription(version, commit) {
+  return `v${version}-${commit}`;
+}
+
 /** clasp deployments の出力から、指定 deploymentId の版番号を読む（純粋関数。単体テスト対象）。なければ null */
 function deploymentVersion(output, id) {
   const line = String(output || '').split(/\r?\n/).find((l) => l.includes(id));
@@ -134,14 +139,26 @@ async function main() {
   const ok = await ask('本番へ反映するには deploy と入力: ');
   if (ok !== 'deploy') fail('確認の入力がなかった');
 
-  run('clasp', claspArgs(deployJson, ['push', '--force']));
-  run('clasp', claspArgs(deployJson, ['deploy', '-i', deployJson.production, '-d', `v${version} ${commit}`]));
+  // clasp の引数は push より前に組み立てて検査する（検査で止まるなら push もしない）
+  const pushArgs = claspArgs(deployJson, ['push', '--force']);
+  const deployArgs = claspArgs(deployJson, ['deploy', '-i', deployJson.production, '-d', deployDescription(version, commit)]);
 
-  console.log('\n✓ 反映しました。続けて:');
+  const before = currentDeploymentVersion(deployJson);
+  if (before === null) fail('clasp deployments で固定 deploymentId が見つからない（clasp のログイン・.clasp.deploy.json を確認）');
+
+  run('clasp', pushArgs);
+  run('clasp', deployArgs);
+
+  const after = currentDeploymentVersion(deployJson);
+  if (after === null || after <= before) {
+    fail(`本番の版番号が上がっていない（前 @${before} → 後 @${after}）。上の clasp の出力を確認する（clasp はエラーでも終了コード 0 を返すことがある）`);
+  }
+
+  console.log(`\n✓ 反映しました（@${before} → @${after}）。続けて:`);
   console.log('  1. GAS デプロイ管理画面で「実行=アクセスしているユーザー / アクセス=NPO法人タダカヨ 内の全員」を目視確認');
   console.log('  2. 本番URLで動作確認（ブラウザのコンソールに [perf] initial data が出る）');
   console.log('  3. 付いたデプロイ番号 @nn を docs/HANDOVER.md の「現在地」と §1 に記録');
 }
 
 if (require.main === module) main();
-module.exports = { preflight, claspArgs, deploymentVersion };
+module.exports = { preflight, claspArgs, deploymentVersion, deployDescription };

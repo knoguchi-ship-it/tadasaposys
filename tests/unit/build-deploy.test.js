@@ -5,7 +5,7 @@
 'use strict';
 
 const { stripDevOnly, extractApp, escapeInline, assertAscii, assertNoAstral, assertNoScriptTagInJs } = require('../../tools/build');
-const { preflight, claspArgs, deploymentVersion } = require('../../tools/deploy');
+const { preflight, claspArgs, deploymentVersion, deployDescription } = require('../../tools/deploy');
 
 describe('本番ビルド', () => {
   test('build:dev-only ブロックを除去し、それ以外は残す', () => {
@@ -162,6 +162,15 @@ describe('clasp の引数', () => {
     expect(() => claspArgs({ production: id }, ['deploy', '-i', id, '-d', 'v1.14.0 ee55635'])).toThrow();
     expect(() => claspArgs({ production: id }, ['deploy', '-d', 'v1&calc'])).toThrow();
     expect(claspArgs({ production: id }, ['deploy', '-i', id, '-d', 'v1.14.0-ee55635'])).toEqual(['deploy', '-i', id, '-d', 'v1.14.0-ee55635']);
+  });
+});
+
+describe('デプロイの説明文', () => {
+  test('実際に使う説明文が clasp 引数の検査を通る（空白を含まない）', () => {
+    const id = 'AKfycb' + 'x'.repeat(40);
+    const d = deployDescription('1.14.0', 'dcc25e0');
+    expect(d).toBe('v1.14.0-dcc25e0');
+    expect(() => claspArgs({ production: id, user: 'formbot' }, ['deploy', '-i', id, '-d', d])).not.toThrow();
   });
 });
 

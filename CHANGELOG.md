@@ -3,7 +3,7 @@
 ## [Unreleased]
 
 ### Fixed
-- **`npm run deploy` が clasp deploy の失敗を成功と誤判定した不具合**: Windows では shell 経由で引数を引用せずに渡すため、説明文 `v1.14.0 ee55635` の空白で引数が分かれ、clasp が「too many arguments」で拒否したのに終了コード 0 を返し「✓ 反映しました」と表示した（本番は変わらず）。説明文を `v<版>-<コミット>` にし、空白・シェル記号を含む clasp 引数は実行前に拒否する。反映前後に `clasp deployments` で固定 deploymentId の版番号（@nn）を読み、上がっていなければ失敗として止める。単体テスト3件追加。
+- **`npm run deploy` が clasp deploy の失敗を成功と誤判定した不具合**: Windows では shell 経由で引数を引用せずに渡すため、説明文 `v1.14.0 ee55635` の空白で引数が分かれ、clasp が「too many arguments」で拒否したのに終了コード 0 を返し「✓ 反映しました」と表示した（本番は変わらず）。説明文を `v<版>-<コミット>` にし、空白・シェル記号を含む clasp 引数は実行前に拒否する。反映前後に `clasp deployments` で固定 deploymentId の版番号（@nn）を読み、上がっていなければ失敗として止める。単体テスト4件追加。
 
 ### Changed
 - **`npm run deploy` が clasp の名前付き認証に対応**: `.clasp.deploy.json` に `"user": "<名前>"` があれば `clasp --user <名前> push --force` / `deploy -i` で実行する（既定アカウントに本番 GAS の権限がない作業者向け）。名前は英数字・`_`・`-` のみ許可（Windows の shell 経由での注入防止）。単体テスト追加。
