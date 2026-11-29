@@ -9,6 +9,8 @@
  * 3. ビルド: dist/ を作り直し、原本と一致することを確認
  * 4. 確認: 反映先・版・コミットを表示し、スクリプトプロパティ SPREADSHEET_ID の設定済みを確認
  * 5. clasp push --force → clasp deploy -i <固定 deploymentId>（-i なしの新規デプロイは構造的に起きない）
+ *    .clasp.deploy.json に user（clasp の名前付き認証。例 "formbot"）があれば、両方に --user <user> を付ける
+ *    （clasp の既定アカウントが本番 GAS の権限を持たない作業者向け。省略時は既定アカウント）
  *
  * 本番の識別子はこのファイルに書かない。deploymentId は Git 対象外の .clasp.deploy.json から読む。
  */
@@ -55,7 +57,17 @@ function preflight({ manifest, claspJson, deployJson, gitStatus }) {
   const id = deployJson && deployJson.production;
   if (!id) errors.push('.clasp.deploy.json に production（固定 deploymentId）がない');
   else if (!/^AKfycb[A-Za-z0-9_-]{30,}$/.test(id)) errors.push('.clasp.deploy.json の production が deploymentId の形式でない');
+  // user は任意。Windows では shell 経由で実行するため、英数字・_・- だけを許す（コマンド注入を防ぐ）
+  if (deployJson && deployJson.user !== undefined && !/^[A-Za-z0-9_-]{1,64}$/.test(String(deployJson.user))) {
+    errors.push('.clasp.deploy.json の user は英数字・_・- のみ（clasp の名前付き認証の名前）');
+  }
   return errors;
+}
+
+/** clasp に渡す引数（純粋関数。単体テスト対象）。user があれば先頭に --user を付ける */
+function claspArgs(deployJson, args) {
+  const user = deployJson && deployJson.user;
+  return (user ? ['--user', String(user)] : []).concat(args);
 }
 
 function readJsonOrNull(f) {
@@ -93,14 +105,15 @@ async function main() {
   console.log(`版: v${version} / コミット: ${commit}（${branch}）`);
   console.log('反映先: 固定 deploymentId（.clasp.deploy.json の production。URL は変わらない）');
   console.log('push 対象: dist/（index.html・gas/ のバックエンド一式・appsscript.json）');
+  console.log('clasp アカウント: ' + (deployJson.user ? '--user ' + deployJson.user : '既定（clasp login のアカウント）'));
   console.log('==================================================');
   const prop = await ask('GAS「プロジェクトの設定 → スクリプト プロパティ」に SPREADSHEET_ID を設定済みですか？ [yes/no]: ');
   if (prop !== 'yes') fail('先に SPREADSHEET_ID を設定する（未設定のまま反映するとアプリが起動しない。RUNBOOK §3）');
   const ok = await ask('本番へ反映するには deploy と入力: ');
   if (ok !== 'deploy') fail('確認の入力がなかった');
 
-  run('clasp', ['push', '--force']);
-  run('clasp', ['deploy', '-i', deployJson.production, '-d', `v${version} ${commit}`]);
+  run('clasp', claspArgs(deployJson, ['push', '--force']));
+  run('clasp', claspArgs(deployJson, ['deploy', '-i', deployJson.production, '-d', `v${version} ${commit}`]));
 
   console.log('\n✓ 反映しました。続けて:');
   console.log('  1. GAS デプロイ管理画面で「実行=アクセスしているユーザー / アクセス=NPO法人タダカヨ 内の全員」を目視確認');
@@ -109,4 +122,4 @@ async function main() {
 }
 
 if (require.main === module) main();
-module.exports = { preflight };
+module.exports = { preflight, claspArgs };

@@ -511,7 +511,7 @@ npm test            # Playwright E2E
 
 ```bash
 # v1.13.0〜 検査付きの npm run deploy に一本化（初回の新規発番だけは clasp deploy を -i なしで1回）
-# 準備: .clasp.json の rootDir=dist、.clasp.deploy.json に {"production": "<DEPLOYMENT_ID>"}、
+# 準備: .clasp.json の rootDir=dist、.clasp.deploy.json に {"production": "<DEPLOYMENT_ID>"}（任意で "user": "<CLASP_USER>"）、
 #       スクリプトプロパティ SPREADSHEET_ID
 git switch master && git pull && npm ci
 npm run deploy   # 検査 → テスト → ビルド → 確認入力 → clasp push --force → clasp deploy -i <DEPLOYMENT_ID>

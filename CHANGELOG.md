@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Changed
+- **`npm run deploy` が clasp の名前付き認証に対応**: `.clasp.deploy.json` に `"user": "<名前>"` があれば `clasp --user <名前> push --force` / `deploy -i` で実行する（既定アカウントに本番 GAS の権限がない作業者向け）。名前は英数字・`_`・`-` のみ許可（Windows の shell 経由での注入防止）。単体テスト追加。
+
 ---
 
 ## [1.14.0] - 2026-11-27（本番未反映）

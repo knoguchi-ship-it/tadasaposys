@@ -9,7 +9,7 @@
 
 ## 📌 次の担当者へ（最初にこの節だけ読めば現状が掴めます）
 
-> **現在地:** v1.14.0 / 本番 @159（v1.12.13） / 単体 190件 / E2E 75件
+> **現在地:** v1.14.0 / 本番 @159（v1.12.13） / 単体 193件 / E2E 75件
 >
 > 版・本番デプロイ番号・テスト件数は**この1行だけ**に書く（本文に書き写さない。AI_RULES.md グランドルール6）。`npm run check` がこの行を package.json・実テスト・§1・§8 と照合する。最終確認 2026/11/28（単体・E2E 全合格、`npm run check` エラー0）。
 > ⚠️ デプロイ直後の運用確認として、GAS デプロイ管理画面で Webapp 設定（実行＝アクセスしているユーザー／アクセス＝NPO法人タダカヨ内の全員）をブラウザで目視確認すること（CLIでは確認不可）。
@@ -106,7 +106,7 @@ keepWarm（DB の温め）では効果が薄かったため、画面を開くた
 **v1.13.0 のデプロイ手順（担当メンバー向け・順番厳守）:**
 1. PR #4 → v1.13.0 の PR の順にマージ（CI 緑を確認）
 2. 手元で `git switch master && git pull && npm ci`
-3. `.clasp.json` の `rootDir` を `"dist"` に、`.clasp.deploy.json` に `{"production": "<DEPLOYMENT_ID>"}`
+3. `.clasp.json` の `rootDir` を `"dist"` に、`.clasp.deploy.json` に `{"production": "<DEPLOYMENT_ID>"}`（既定の clasp アカウントに本番権限がなければ `"user": "<CLASP_USER>"` も足す。RUNBOOK §1-2）
 4. GAS「プロジェクトの設定 → スクリプト プロパティ」に `SPREADSHEET_ID` を追加（**これを忘れると起動しない**）
 5. `npm run deploy`
 6. GAS デプロイ管理画面で Webapp 設定を目視確認 → 本番で起動・案件表示・日程確定（Zoom）を確認

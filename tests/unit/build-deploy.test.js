@@ -5,7 +5,7 @@
 'use strict';
 
 const { stripDevOnly, extractApp, escapeInline, assertAscii, assertNoAstral, assertNoScriptTagInJs } = require('../../tools/build');
-const { preflight } = require('../../tools/deploy');
+const { preflight, claspArgs } = require('../../tools/deploy');
 
 describe('本番ビルド', () => {
   test('build:dev-only ブロックを除去し、それ以外は残す', () => {
@@ -137,5 +137,25 @@ describe('デプロイ事前検査', () => {
       expect.stringContaining('rootDir'),
       expect.stringContaining('production'),
     ]));
+  });
+
+  test('user は省略可。指定時は英数字・_・- のみ許す（shell 経由の注入を防ぐ）', () => {
+    expect(preflight({ ...ok, deployJson: { ...ok.deployJson, user: 'formbot' } })).toEqual([]);
+    for (const bad of ['', 'a b', 'x&calc', 'x;rm', '"x"', 'x|y']) {
+      expect(preflight({ ...ok, deployJson: { ...ok.deployJson, user: bad } }))
+        .toEqual([expect.stringContaining('user')]);
+    }
+  });
+});
+
+describe('clasp の引数', () => {
+  const id = 'AKfycb' + 'x'.repeat(40);
+  test('user があれば push・deploy の両方で --user を先頭に付ける', () => {
+    const dj = { production: id, user: 'formbot' };
+    expect(claspArgs(dj, ['push', '--force'])).toEqual(['--user', 'formbot', 'push', '--force']);
+    expect(claspArgs(dj, ['deploy', '-i', id, '-d', 'v1'])).toEqual(['--user', 'formbot', 'deploy', '-i', id, '-d', 'v1']);
+  });
+  test('user がなければ既定アカウント（引数はそのまま）', () => {
+    expect(claspArgs({ production: id }, ['push', '--force'])).toEqual(['push', '--force']);
   });
 });

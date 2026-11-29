@@ -71,6 +71,11 @@ clasp login
 { "production": "<DEPLOYMENT_ID>" }
 ```
 
+clasp の既定アカウント（`clasp login` したもの）に本番 GAS の権限がない場合は、`clasp login --user <名前>` で作った名前付き認証を `user` に書く。`npm run deploy` が `clasp --user <名前> push` / `deploy` で実行する（英数字・`_`・`-` のみ）:
+```json
+{ "production": "<DEPLOYMENT_ID>", "user": "<CLASP_USER>" }
+```
+
 依存パッケージを入れる（ビルド用。git の pre-commit も自動設定される）:
 ```bash
 npm ci
