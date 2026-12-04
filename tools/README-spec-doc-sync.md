@@ -45,11 +45,18 @@
     "https://www.googleapis.com/auth/documents",
     "https://www.googleapis.com/auth/drive.file",
     "https://www.googleapis.com/auth/script.external_request"
-  ]
+  ],
+  "dependencies": {
+    "enabledAdvancedServices": [
+      { "userSymbol": "Drive", "version": "v3", "serviceId": "drive" }
+    ]
+  }
 }
 ```
 
 `drive.file` は「このスクリプトが作ったファイル（一時ドキュメント）だけ」を扱える最小の権限です。
+
+**Drive API を有効にする（必須）:** エディタ左の「サービス ＋」→「Drive API」（v3・ID `Drive`）→「追加」。一時ドキュメントの取り込みは Drive の REST API を直接呼ぶため、プロジェクトで Drive API が有効でないと `syncSpecDoc` が「一時ドキュメントの作成に失敗（HTTP 403）… SERVICE_DISABLED」で止まる（どのタブも書き換えない）。標準の GCP プロジェクトでは、この「サービスの追加」で API が有効になる（上の `dependencies` はその結果で、手で書いても同じ）。
 
 ### 3. スクリプトプロパティ
 「プロジェクトの設定」→「スクリプト プロパティ」に次の2つを追加する。
@@ -64,7 +71,7 @@
 2. `setUp_checkSource` を実行する。参照先・版・各タブの文字数が出ればよい。
 
 ### 5. 初回の同期
-`syncSpecDoc` を実行する。ログに「✅ 5タブを更新しました」と出たら、ドキュメントを開いて確認する。
+`syncSpecDoc` を実行する（2026/12/04 の初回は約1分）。ログに「✅ 5タブを更新しました」と出たら、ドキュメントを開いて確認する。
 
 ---
 
@@ -84,5 +91,5 @@
 - 対象タブは毎回すべて置き換わる。ドキュメントへの直接の書き込み・コメントの位置は失われる。
 - 同じタイトルのタブが2つあると、どちらを書き換えるか決められないため止まる。
 - 見た目は Google の HTML 取り込みに依存する（見出し・表・箇条書き・コード（等幅）は保たれる）。
-- 失敗したらログのメッセージを見る。主な原因は、スクリプトプロパティの未設定・形式違い、ブランチ名の誤り（HTTP 404）、ドキュメントへの編集権限がない、タブ名の不一致。
+- 失敗したらログのメッセージを見る。主な原因は、Drive API が無効（HTTP 403・SERVICE_DISABLED。「準備 2」を参照）、スクリプトプロパティの未設定・形式違い、ブランチ名の誤り（HTTP 404）、ドキュメントへの編集権限がない、タブ名の不一致。
 - 旧版の `build-spec-doc-sync.gs`（総合仕様書だけを先頭タブへ・Drive デスクトップ経由）は、この仕組みに置き換えて廃止した。

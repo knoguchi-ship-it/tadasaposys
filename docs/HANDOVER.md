@@ -28,7 +28,7 @@ keepWarm（DB の温め）では効果が薄かったため、画面を開くた
 |---|---|
 | ブランチ | `feat/v1.14.0-snapshot`（`feat/v1.13.0-perf-security` の上。ローカルのみ・未 push） |
 | 実装 | 完成品の保存・読出し・世代番号による無効化（書込を行う公開関数 39個を `runWrite_` で包む）・`keepWarm` を完成品の作り直しに変更・「最新に更新」ボタン・下書きバッジの遅延取得（`getMyDraftCaseIds`）・Sheets API 一括読込（`SNAPSHOT_READ_MODE=sheetsApi`、既定オフ）・診断 `diagnoseSheetsApiRead`（`perfProbeSheetsApi` を置き換え） |
-| 仕様書の Google ドキュメント（2026/12/04） | 5タブ（総合仕様書・詳細設計書・設計判断記録・要件定義・更新履歴）の配布用の写しを作成（初版はブラウザで貼り付け）。総合仕様書を 2.2（v1.14.0 対応）に改訂。以後の更新は単独の GAS `tools/spec-doc-sync.gs` の `syncSpecDoc`（GitHub の docs/ から全タブを置き換え・URL 不変。ADR-017）。**単独 GAS プロジェクトの準備（`tools/README-spec-doc-sync.md` の「準備」）は未実施**。正本は docs/ のまま（AI_RULES グランドルール6） |
+| 仕様書の Google ドキュメント（2026/12/04） | 5タブ（総合仕様書・詳細設計書・設計判断記録・要件定義・更新履歴）の配布用の写しを作成（初版はブラウザで貼り付け）。総合仕様書を 2.2（v1.14.0 対応）に改訂。以後の更新は単独の GAS `tools/spec-doc-sync.gs` の `syncSpecDoc`（GitHub の docs/ から全タブを置き換え・URL 不変。ADR-017）。単独 GAS プロジェクトを組織アカウントで準備し、初回の `syncSpecDoc` で5タブを置き換え済み（2026/12/04。参照先は v1.14.0 が master に入るまで feat/v1.14.0-snapshot。入ったら `SOURCE_BASE_URL` を master に直す）。正本は docs/ のまま（AI_RULES グランドルール6） |
 | 権限確認の是正（2026/11/28） | 権限確認の無い公開関数が約25個あったのを是正（SDD SEC-01b）。内部専用5関数を非公開化（`getStaffByEmail_` 等）、画面から呼ぶ `getAllCasesJoined`・`getScheduleAvailability`・`checkScheduleConflict` にタダメン確認、GAS エディタで実行する保守用関数に管理者確認（`runAdminWrite_`）。検査は `tests/unit/public-auth-guard.test.js` |
 | バックエンドの分割（2026/11/28） | `コード.js` を `gas/` の役割別12ファイルに分割（ADR-016）。手で実行する関数は `gas/00_管理者メニュー.js`。処理の中身は不変（全宣言がコメント以外一致を機械確認）。**テスト用デプロイ @165 は分割前**。次に push すると GAS 上の旧「コード」は12ファイルに置き換わる（`clasp push --force` がファイル一式を置き換えるため。GAS エディタを開き直す） |
 | テスト | ローカルの単体・E2E は合格（冒頭の現在地）。**GAS 実機では未検証** |

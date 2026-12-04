@@ -7,7 +7,7 @@
 - **仕様書の Google ドキュメント（配布用の写し）の運用を AI_RULES に追加。** 正本は `docs/`。タブは総合仕様書・詳細設計書・設計判断記録・要件定義・更新履歴。共有範囲は組織内で閲覧者。
 
 ### Added
-- **仕様書の Google ドキュメント同期 `tools/spec-doc-sync.gs`（ADR-017）。** 単独の GAS で `syncSpecDoc` を実行すると、GitHub の `docs/` と `CHANGELOG.md` から5タブ（総合仕様書・詳細設計書・設計判断記録・要件定義・更新履歴）を置き換える（URL 不変・罫線つきの表・5タブ分の準備が揃ってから書き換え）。更新履歴タブは各仕様書の改訂履歴と CHANGELOG 全文から毎回組み立てる。リポジトリの URL とドキュメント ID はスクリプトプロパティ（`SOURCE_BASE_URL`・`TARGET_DOC_ID`）。手順は `tools/README-spec-doc-sync.md`。
+- **仕様書の Google ドキュメント同期 `tools/spec-doc-sync.gs`（ADR-017）。** 単独の GAS で `syncSpecDoc` を実行すると、GitHub の `docs/` と `CHANGELOG.md` から5タブ（総合仕様書・詳細設計書・設計判断記録・要件定義・更新履歴）を置き換える（URL 不変・罫線つきの表・5タブ分の準備が揃ってから書き換え）。更新履歴タブは各仕様書の改訂履歴と CHANGELOG 全文から毎回組み立てる。リポジトリの URL とドキュメント ID はスクリプトプロパティ（`SOURCE_BASE_URL`・`TARGET_DOC_ID`）。手順は `tools/README-spec-doc-sync.md`（準備に Drive API の有効化が要る。初回の実行で判明し追記）。
 - 単体テスト `tests/unit/spec-doc-sync.test.js`（20件。Markdown→HTML・更新履歴の組み立て・タブの対応・実値を書かないこと）。`npm run check` が同期スクリプトの実在を検査。
 
 ### Removed
