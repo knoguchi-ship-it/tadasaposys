@@ -1,18 +1,14 @@
 # タダサポ管理システム 総合仕様書（単独完結版）
 
 **Document ID:** BSD-001
-**Version:** 2.1（単独完結・人間可読版／実コード照合済み）
-**対象システムバージョン:** v1.12.4（v1.13.0 の差分は直下の追補を参照）
-**Date:** 2026/06/07
+**Version:** 2.2（単独完結・人間可読版／実コード照合済み）
+**対象システムバージョン:** v1.14.0
+**Date:** 2026/12/04
 **Status:** Released
 
 ---
 
-> **v1.13.0 追補（2026/11/25）— 本書は v1.12.4 時点の記述が基本です。次の点は v1.13.0 で変わりました（詳細は `docs/ADR.md` ADR-013・ADR-014、手順は `docs/RUNBOOK.md`）。**
-> - **ビルド工程あり**: 原本 `index.html` から `npm run build` で `dist/` を作り、clasp は `dist/` を push する（`.clasp.json` の `rootDir: "dist"`）。デプロイは `npm run deploy`（検査付き）。本番は Babel・esm.sh・Tailwind CDN を使わない（§4.2(1) の「ビルド工程を持たない」は原本＝開発時のみ当てはまる）。
-> - **`SPREADSHEET_ID` はスクリプトプロパティ**（コードに書かない）。Zoom の秘密情報（Account ID・Client ID・Client Secret・固定 URL・パスコード）も**スクリプトプロパティに書込専用**で、設定シートには入力しない。
-> - **起動**: `doGet` は HTML を即返し、初期データはページ先頭で先行取得（`window.__INITIAL_DATA__` の埋め込みは廃止）。案件データにメール履歴は含めない。
-> - `appsscript.json` の `executionApi.access` は `MYSELF`。他サイトへの iframe 埋め込みは不可。
+> **本書の版について:** 本文は v1.14.0 時点の実装に合わせています。v1.13.0（本番ビルド・秘密情報のスクリプトプロパティ化）と v1.14.0（初期データの完成品配信・公開関数の権限確認・バックエンドの役割別ファイル）の変更は本文の該当章に反映済みで、版ごとの差分は付録13.3「改訂履歴」にまとめています。仕様の正本は `docs/SDD.md`、設計判断の詳細は `docs/ADR.md` です。
 
 ## この文書について
 
@@ -175,25 +171,28 @@ inProgress / completed → cancelled（担当者・管理者がキャンセル�
 
 | 領域 | 採用技術 |
 |------|---------|
-| フロントエンド | React 18.2.0 ＋ Babel standalone（CDN, importmap で読込） |
-| アイコン | lucide-react 0.330.0（`?deps=react@18.2.0` 必須） |
-| カレンダーUI | FullCalendar 6.1.18（グローバル UMD バンドルを `<script>` で読込） |
-| CSS | Tailwind CSS（CDN） |
+| フロントエンド | React 18.2.0（本番はビルドで同梱。開発時の原本は Babel standalone ＋ importmap） |
+| アイコン | lucide-react 0.330.0（本番は同梱。原本の importmap では `?deps=react@18.2.0` 必須） |
+| カレンダーUI | FullCalendar 6.1.18（グローバル UMD バンドルを SRI 付きで遅延読込） |
+| CSS | Tailwind CSS（本番は使用クラスだけの CSS を埋め込み。原本は CDN） |
+| ビルド | `npm run build`（`tools/build.js`）が原本 `index.html` から `dist/` を生成 |
 | バックエンド | Google Apps Script（V8 ランタイム） |
 | データストア | Google スプレッドシート |
 | メール | Gmail Advanced Service（API v1） |
 | カレンダー | Calendar Advanced Service（v3）＋ CalendarApp |
+| シート一括読込 | Sheets Advanced Service（v4。完成品の作り直しで任意に使用） |
+| キャッシュ | CacheService（ScriptCache。初期データの完成品） |
 | 会議 URL | Google Meet（Calendar API）／ Zoom API |
-| デプロイ | clasp |
+| デプロイ | clasp（`npm run deploy` から固定 deploymentId へ） |
 | テスト | Playwright（E2E）＋ Jest（単体） |
 
 ### 4.2 主要な設計判断（その理由）
 
-**(1) GAS の上で React を動かし、ビルド工程を持たない。**
-GAS の `HtmlService` では Node.js のビルドパイプラインが使えません。そこで Babel standalone を CDN から読み込み、**ブラウザの中で JSX を変換**します。これにより、CI/CD のビルドが不要になり、`clasp push`（コードのアップロード）だけでデプロイが完結します。代償として初回読み込みがやや遅く、バンドル最適化はできません。
+**(1) 開発は1ファイルの原本で行い、本番はビルドした成果物を配る（ADR-013）。**
+原本 `index.html` は、ブラウザ内で Babel standalone が JSX を変換する1ファイルのまま開発します（GAS なしでモックデータで動く）。本番では、この方式だと起動のたびに CDN から React・Babel・Tailwind を取りに行き JSX を変換するため遅く、外部 CDN への依存も残ります。そこで v1.13.0 から `npm run build` で JSX の事前変換・React と lucide-react の同梱・使用クラスだけの CSS 埋め込みを行った `dist/` を作り、clasp は `dist/` を push します。原本の目印コメント（`build:dev-only`・`build:css`・`build:app`）がビルドの切り出し位置です。`dist/` は手で編集しません。
 
 **(2) React を 18.2.0 に完全固定する。**
-`esm.sh` などの CDN はバージョン指定が緩いと依存解決の過程で React 19 を引き込むことがあります。React のインスタンスが複数できると `Minified React error #31` でアプリが**クラッシュ**します。これを防ぐため、すべての CDN URL にバージョンを完全固定し、`?deps=react@18.2.0` で依存も明示します。良い例：`https://esm.sh/lucide-react@0.330.0?deps=react@18.2.0`。
+`esm.sh` などの CDN はバージョン指定が緩いと依存解決の過程で React 19 を引き込むことがあります。React のインスタンスが複数できると `Minified React error #31` でアプリが**クラッシュ**します。本番は `package.json` で `react@18.2.0`・`react-dom@18.2.0`・`lucide-react@0.330.0` を完全固定（`--save-exact`）して同梱するため、この経路は構造的に起きません。開発用の原本の importmap では、すべての CDN URL に版を完全固定し、`?deps=react@18.2.0` で依存も明示します。良い例：`https://esm.sh/lucide-react@0.330.0?deps=react@18.2.0`。
 
 **(3) 認証・認可は「フロントとバックエンドの二重ガード」にする。**
 画面側でボタンを隠すだけでは、画面を迂回した不正操作を防げません。そこで**バックエンドでも必ず権限を確認**します（詳細は第9章）。同じ判定を2か所に持つ保守コストはありますが、安全性を優先します。
@@ -214,10 +213,16 @@ GAS のユーザー設定ストア（PropertiesService）は容量制限（1ユ�
 以前は管理機能がステータス列だけを直接書き換えていたため、「完了→対応中で履歴が残らない」「未対応に戻すとスタッフ情報が残る」などの整合性バグが多発しました。現在は `adminTransitionStatus_()` という統一ゲートキーパー関数に全てのステータス変更を集約し、遷移ごとに必要な処理（履歴保存・項目クリア・上限自動調整など）を確実に行います。
 
 **(9) FullCalendar はグローバルバンドルで読み込む。**
-React 18 固定（上記(2)）と独立させるため、FullCalendar は ES Module の importmap に混ぜず、UMD のグローバルバンドルを `<script>` で読み込みます。これでバージョン競合を避けられます。
+React 18 固定（上記(2)）と独立させるため、FullCalendar は ES Module の importmap に混ぜず、UMD のグローバルバンドルを `<script>` で読み込みます。これでバージョン競合を避けられます。v1.13.0 から、日程確定モーダルを開くときに SRI（`integrity`）付きで遅延読込し、アイドル時に先読みします（起動時の描画を止めない）。
 
 **(10) 日程の重複検知は Zoom のときだけ行う。**
 Zoom は別業務とアカウントを共有しており、過去にダブルブッキング事故がありました。一方 Google Meet・電話・対面・メールは会議リソースの競合概念がありません。そこで**方法が Zoom のときのみ重複を検知してブロック**し、Zoom 利用時はチームカレンダーへの登録を必須化して、重複判定の基準を一元化しています。
+
+**(11) 初期データは組み立て済みの「完成品」を配る（ADR-015）。**
+以前は画面を開くたびに全シートを読み直して結合・集計しており、DB が冷えていると10秒以上待たせていました。v1.14.0 からは、案件一覧・マスタ・自動CC・認証用のタダメンマスタ行・設定値（秘密情報を除く）を組み立て済みの JSON（完成品）として ScriptCache に置き、`getInitialData` は DB を開かずにそれを返します。完成品が無い・古い（既定10分）・世代違いのときだけその場で作り直します。書込を行う公開関数はすべて `runWrite_` で包み、終了時に世代番号（スクリプトプロパティ `SNAPSHOT_GEN`）を更新して完成品を無効にします。作り直しの途中で書込があれば保存しません（ロック不要）。フォーム申込やシートの直接編集は、時間主導トリガー `keepWarm`（5分ごと・業務時間のみ）の作り直しで反映され、画面右上の「最新に更新」で即時に作り直すこともできます。下書きの有無は利用者ごとに違うため完成品から外し、画面表示後に取得します。
+
+**(12) バックエンドは役割別の番号付きファイルに分ける（ADR-016）。**
+GAS は全ファイルを1つのグローバル空間で名前順に評価します。そこでバックエンドを `gas/` の12ファイル（`00_管理者メニュー`・`01_定数と設定`・`02_認証と共通`・`03_完成品`・`04_初期データ`・`05_案件操作`・`06_メール`・`07_日程と会議`・`08_記録`・`09_管理者操作`・`10_移行と案件キー`・`11_廃止機能`）に分け、トップレベルの定数はリテラルだけで初期化し、同じ名前を2つのファイルで宣言しません（読込順で壊れるのを防ぐ）。GAS エディタから人が手で実行する関数は `00_管理者メニュー` だけに置きます。フロントエンドの原本 `index.html` は1ファイルのままです。
 
 ---
 
@@ -398,7 +403,7 @@ HISTORY 列（過去回の記録）は、1回分が次の形の JSON エント�
 - **Google Workspace ドメイン**を用意する（Web App のドメイン制限はこのドメイン内に効く）。
 - スプレッドシートと GAS の**所有者となる管理用 Google アカウント**を用意する。
 - 開発ツールを入れる：Node.js 18 以上、npm、`@google/clasp`（`npm i -g @google/clasp`）、git。
-- Zoom 連携を使う場合は、Zoom の Server-to-Server OAuth アプリの認証情報を用意する（後で設定シートへ。**コードには書かない**）。
+- Zoom 連携を使う場合は、Zoom の Server-to-Server OAuth アプリの認証情報を用意する（後で管理画面の設定管理からスクリプトプロパティへ書込専用で入れる。**コード・設定シートには書かない**）。
 
 ### 段階1：Google 基盤
 1. **申込フォーム**を作成する（氏名・メール・事業所名・相談内容・都道府県・サービス種別）。回答は回答スプレッドシート `<FORM_RESPONSES_ID>` に保存される。
@@ -430,7 +435,7 @@ clasp login
 { "scriptId": "<SCRIPT_ID>", "rootDir": "dist" }
 ```
 GAS エディタ側で：
-1. 「サービス」＋ から **Gmail API v1**（userSymbol を `Gmail`）と **Google Calendar API v3**（`Calendar`）を追加する。
+1. 「サービス」＋ から **Gmail API v1**（userSymbol を `Gmail`）・**Google Calendar API v3**（`Calendar`）・**Google Sheets API v4**（`Sheets`）を追加する。
 2. 「プロジェクトの設定 → スクリプト プロパティ」に `SPREADSHEET_ID` = `<SPREADSHEET_ID>` を追加する（v1.13.0〜。コードには書かない）。
 3. `appsscript.json` を次の内容にする（タイムゾーン・サービス・スコープ・Web App 設定）：
 ```json
@@ -438,7 +443,8 @@ GAS エディタ側で：
   "timeZone": "Etc/GMT-9",
   "dependencies": { "enabledAdvancedServices": [
     { "userSymbol": "Gmail",    "version": "v1", "serviceId": "gmail" },
-    { "userSymbol": "Calendar", "version": "v3", "serviceId": "calendar" }
+    { "userSymbol": "Calendar", "version": "v3", "serviceId": "calendar" },
+    { "userSymbol": "Sheets",   "version": "v4", "serviceId": "sheets" }
   ]},
   "oauthScopes": [
     "https://mail.google.com/",
@@ -450,6 +456,7 @@ GAS エディタ側で：
     "https://www.googleapis.com/auth/script.scriptapp",
     "openid"
   ],
+  "exceptionLogging": "STACKDRIVER",
   "runtimeVersion": "V8",
   "executionApi": { "access": "MYSELF" },
   "webapp": { "executeAs": "USER_ACCESSING", "access": "DOMAIN" }
@@ -475,7 +482,13 @@ addMailDryRunSetting()        // ドライラン設定（最初は true 推奨�
 addUsageLimitSettings()       // 年間10 / 案件3 の上限
 addAttachmentFolderSetting()  // 添付フォルダ
 ```
-そのあと設定シートで `ATTACHMENT_FOLDER_ID`・カレンダーID・（必要なら）Zoom 認証情報を入力します。**動作確認が済むまで `MAIL_DRY_RUN=true`**（外部に送信されません）。
+そのあと設定シートで `ATTACHMENT_FOLDER_ID`・カレンダーIDを入力します。Zoom を使う場合は、アプリの管理画面「設定管理」から Zoom の認証情報を入力します（スクリプトプロパティに書込専用で保存され、画面や監査ログに値は出ません）。**動作確認が済むまで `MAIL_DRY_RUN=true`**（外部に送信されません）。
+
+最後に、初期データの完成品を定期的に作り直すトリガーを設定します（v1.14.0〜）。
+```
+setupKeepWarmTrigger()        // keepWarm を5分ごとに実行（既定 毎日8〜20時のみ動作）。解除は removeKeepWarmTrigger()
+```
+トリガーは設定した人のアカウント・権限で動くため、管理者が設定します。
 
 ### 段階6：ローカル開発環境
 GAS なしで画面を確認できます。
@@ -489,8 +502,9 @@ npx serve -s . -l 3000   # → http://localhost:3000
 
 ### 段階7：テスト
 ```
-npm run test:unit   # Jest 単体（純粋関数）
-npm test            # Playwright E2E
+npm run test:unit   # Jest 単体（純粋関数・構造検査）
+npm test            # Playwright E2E（既定で dist/ をビルドして検証）
+npm run check       # 文書の同期チェック（版数・IDX・テスト件数など）
 ```
 
 ### 段階8：デプロイ
@@ -531,6 +545,8 @@ GAS のデプロイはバージョン管理されています。GAS エディタ
 | ログインできない | アクセス中のメールがタダメンマスタ C列にあるか、D列（ROLE）と E列（IS_ACTIVE=true）が正しいか確認 |
 | メールが送られない | `MAIL_DRY_RUN` が true でないか、Gmail Advanced Service が有効か、実行ログのエラーを確認 |
 | カレンダー連携が動かない | Calendar Advanced Service の有効化、`SHARED_CALENDAR_ID`、対象カレンダーの編集権限を確認 |
+| フォーム申込やシートの直接編集が画面に出ない | 完成品の作り直しを待つ（`keepWarm` で通常5分以内）か、画面右上の「最新に更新」を押す。反映されない場合は GAS「トリガー」に `keepWarm` があるか、「実行数」の `keepWarm` ログを確認 |
+| 起動が遅い | 画面コンソールの `[perf] initial data` を見る。`rebuild` が毎回出る場合は完成品が使われていない（`keepWarm` トリガー未設定・`SNAPSHOT_MAX_AGE_MIN` が小さすぎる等） |
 
 ---
 
@@ -559,6 +575,7 @@ GAS のデプロイはバージョン管理されています。GAS エディタ
 - **役割ベース**：タダメンマスタの ROLE（admin / staff）で権限を分けます。判定は後方互換として設定の `ADMIN_EMAILS` も参照しますが、ROLE を優先します。
 - **サーバー側で強制**：管理者専用の操作は、関数の冒頭で管理者権限を確認する `requireAdmin_()` を通します。画面でボタンを隠すかどうかに関わらず、**権限のない呼び出しはバックエンドで拒否**されます。
 - **案件単位の編集権限**：案件の更新系は `ensureCaseEditableByActor_()` を通し、**担当者・サブ担当・管理者以外の更新を拒否**します。
+- **公開関数はすべて権限確認（v1.14.0〜）**：GAS では名前が `_` で終わらない関数は、画面の `google.script.run` から組織内の誰でも呼べます。そのため公開関数はすべて、タダメン確認（`getActor_`）か管理者確認（`requireAdmin_`・`runAdminWrite_`）を行います。内部からしか使わない関数（`getStaffByEmail_`・`getMasters_`・`getFiscalYear_`・`createZoomMeeting_`・`createGoogleMeetEvent_` など）は名前を `_` で終えて公開しません。例外は `doGet`（HTML を返すだけ）・`keepWarm`（トリガー用でデータを返さない）・`setupSettingsSheet`（初回構築用）だけです。単体テスト `tests/unit/public-auth-guard.test.js` が `gas/` を走査して検査します。
 - **モードと操作範囲**：通常モードは自分の担当のみ操作可（未対応は共有）、閲覧モードは読み取り専用、管理モードは管理者のみ全操作可。
 - **年間・案件回数のガード**：年間利用が上限以上の案件はアサイン不可（「回数超過」導線のみ）。案件回数が上限に達した案件は再開不可。これらもサーバー側ロジックで担保します。
 
@@ -570,7 +587,7 @@ GAS のデプロイはバージョン管理されています。GAS エディタ
 
 ### 9.5 機密情報の管理
 
-- **コード・ドキュメント・GitHub に置かない**：Zoom の OAuth 認証情報などの機密は、**操作者の許可があってもコードやドキュメント、GitHub に保存しません**。設定シートや PropertiesService など、アクセス制御された場所で管理します。
+- **コード・ドキュメント・GitHub に置かない**：Zoom の OAuth 認証情報などの機密は、**操作者の許可があってもコードやドキュメント、GitHub に保存しません**。v1.13.0 から、`SPREADSHEET_ID` と Zoom の秘密情報（`ZOOM_ACCOUNT_ID`・`ZOOM_CLIENT_ID`・`ZOOM_CLIENT_SECRET`・`ZOOM_FIXED_URL`・`ZOOM_FIXED_PASS`）はスクリプトプロパティに保存します（ADR-014）。秘密情報は書込専用で、管理画面・監査ログ・初期データの完成品に値を出しません。設定シートからの移行は `migrateSecretsToProperties()` で行います。
 - **ハードコーディング原則禁止**：固定値は事前に「設定化できないか」を検討します。
 - **環境固有 ID の扱い**：スプレッドシート ID・スクリプト ID・デプロイ ID は環境ごとの鍵に準じる情報として、本書のような共有ドキュメントには直書きせず、安全な運用記録で管理します（本書冒頭の方針）。
 - **共有ストレージへの配慮**：本書を含むドキュメントを Google ドライブ等で共有する場合は、**共有範囲を組織内に限定**します。リンク公開（全員／リンクを知る全員）にしてはいけません。
@@ -598,11 +615,12 @@ Web App の設定は**必ず `executeAs: USER_ACCESSING` / `access: DOMAIN`** �
 
 ### 9.9 既知のセキュリティ上の留意点
 
-コードを確認した範囲では、案件の更新系・管理操作には担当者／管理者のチェックが一貫して入っています（`ensureCaseEditableByActor_()` または `requireAdmin_()`）。そのうえで、運用上とくに意識すべき点を挙げます。
+コードを確認した範囲では、案件の更新系・管理操作には担当者／管理者のチェックが一貫して入っています（`ensureCaseEditableByActor_()` または `requireAdmin_()`）。v1.14.0 では、読み取り系を含むすべての公開関数がタダメン確認または管理者確認を行うよう是正しました（9.3）。そのうえで、運用上とくに意識すべき点を挙げます。
 
-- **スプレッドシート自体のアクセス権が最終的な境界**：データも設定（Zoom 認証情報を含む）もすべてスプレッドシートに保存されます。Web App はアプリ経由のアクセスを制御しますが、スプレッドシートを直接共有された人はアプリを介さず中身を読めます。**スプレッドシートの共有範囲を必要最小限に限定**してください。これが実質的な最終防衛線です。
+- **スプレッドシート自体のアクセス権が最終的な境界**：案件データと設定（秘密情報を除く）はスプレッドシートに保存されます。Web App はアプリ経由のアクセスを制御しますが、スプレッドシートを直接共有された人はアプリを介さず中身を読めます。**スプレッドシートの共有範囲を必要最小限に限定**してください。これが実質的な最終防衛線です。
 - **管理機能による不整合データ（v1.11.5 以前）**：統一ゲートキーパー導入前に作られた不整合データが残っている可能性があります。現在の操作は整合性が保証されますが、古いデータは点検・修復の検討対象です。
 - **新着バッジの既読状態は localStorage 依存**：セキュリティ影響はありませんが、ブラウザをまたいで同期されません。
+- **完成品はスクリプト全体で共有するキャッシュ**：ScriptCache の完成品はタダメン全員に共通の内容（案件一覧・マスタ等）だけを入れ、利用者ごとに違う情報（下書きの有無）や秘密情報は入れません。`getInitialData` は完成品を返す前にもタダメン確認を行います。
 
 ---
 
@@ -610,10 +628,11 @@ Web App の設定は**必ず `executeAs: USER_ACCESSING` / `access: DOMAIN`** �
 
 品質は2層のテストで担保します。
 
-- **単体テスト（Jest）**：UTC ずれを起こさない年度計算、数式インジェクション対策、メール正規化、真偽値パースなどの**純粋関数**を検証します。実行は `npm run test:unit`。
-- **E2E テスト（Playwright）**：アプリ初期化、案件一覧、表示モード切替、検索・フィルタ、案件詳細、管理者機能、アクセシビリティ（axe-core による WCAG 2.1 AA 確認）を、実ブラウザで検証します。実行は `npm test`。
+- **単体テスト（Jest）**：UTC ずれを起こさない年度計算、数式インジェクション対策、メール正規化、真偽値パースなどの**純粋関数**に加え、コードの構造を検査します。公開関数の権限確認（`public-auth-guard`）、書込関数が `runWrite_` で包まれていること（`snapshot-write-guard`）、`gas/` のファイル構成と宣言の重複なし（`backend-layout`）、完成品の作り直しと世代判定（`snapshot`・`snapshot-flow`）、ビルド・デプロイ検査（`build-deploy`）、禁止コマンドの判定（`guard`）、文書の同期チェック（`check-sync`）です。実行は `npm run test:unit`。
+- **E2E テスト（Playwright）**：アプリ初期化、案件一覧、表示モード切替、検索・フィルタ、案件詳細、管理者機能、アクセシビリティ（axe-core による WCAG 2.1 AA 確認）、日程確定、管理者のステータス遷移、下書き一覧、サポート終了メール、チャット連携、秘密情報の書込専用、完成品と「最新に更新」を、実ブラウザで検証します。既定でビルド済みの `dist/` を検証します。実行は `npm test`。
+- **文書の同期チェック**：`npm run check`（`tools/check-sync.js`）が、版数・引継ぎ書の現在地・`IDX` と設計書・ADR 件数・本番識別子の混入などを照合します。
 
-依存は `package.json` の devDependencies（`@playwright/test`、`@axe-core/playwright`、`jest`、`typescript` 等）で管理します。CI は GitHub Actions のワークフローで実行できます。
+依存は `package.json` の devDependencies（`@playwright/test`、`@axe-core/playwright`、`jest`、`typescript` 等）で管理します。CI（GitHub Actions）は push / PR のたびに単体テスト・`npm run check`・E2E を実行し、git の pre-commit でも `npm run check` を実行します。
 
 ---
 
@@ -647,6 +666,8 @@ Web App の設定は**必ず `executeAs: USER_ACCESSING` / `access: DOMAIN`** �
 | GoogleMeet 以外（電話/対面/メール）でのカレンダー登録 | UI は「登録します」と表示するが、バックエンド未実装の歪みが残る（改善候補） |
 | チームカレンダーへの書き込み権限 | 全タダメンが書き込み権限を持つ前提。新メンバー追加時に要確認 |
 | 旧 `temp/` スタブ（GAS 上） | 無害化済みだがクリーンアップ推奨 |
+| 完成品の反映遅れ | フォーム申込・シートの直接編集は `keepWarm` の作り直しまで（通常5分以内）画面に出ない。アプリ経由の書込は即時に無効化される |
+| Sheets API 一括読込 | 段階導入中。既定は SpreadsheetApp。切り替える前に `diagnoseSheetsApiRead()` で全セル一致を確認する |
 
 ---
 
@@ -668,18 +689,31 @@ Web App の設定は**必ず `executeAs: USER_ACCESSING` / `access: DOMAIN`** �
 | `ANNUAL_USAGE_LIMIT` | 任意 | 年間利用上限（既定10） |
 | `CASE_USAGE_LIMIT` | 任意 | 1案件あたり対応上限（既定3） |
 | `MAIL_DRY_RUN` | 任意 | true で外部送信せずドライラン |
-| `MAIL_INITIAL_*` / `MAIL_DECLINED_*` / `MAIL_NEW_*` / `MAIL_SCHEDULE_*` | 任意 | 各種メールテンプレート（件名・本文） |
+| `MAIL_INITIAL_*` / `MAIL_DECLINED_*` / `MAIL_NEW_*` / `MAIL_SCHEDULE_*` / `MAIL_CLOSING_*` | 任意 | 各種メールテンプレート（件名・本文） |
 | `MAIL_INITIAL_INCLUDE_DETAILS` | 任意 | 初回メールに相談内容を含めるか |
 | `SUPPORT_TOOLS` | 任意 | 対応ツール一覧（カンマ区切り） |
 | `TOOL_MONTHLY_LIMITS` | 任意 | ツール月間上限（`ツール名:上限` カンマ区切り） |
 | `DELETED_CASE_IDS` | 任意 | ソフトデリート済み案件IDリスト |
 
+スクリプトプロパティ（GAS「プロジェクトの設定 → スクリプト プロパティ」）に置くもの：
+
+| キー | 必須 | 説明 |
+|------|------|------|
+| `SPREADSHEET_ID` | 必須 | アプリ用スプレッドシートの ID（v1.13.0〜。コードに書かない） |
+| Zoom の秘密情報（上表の `ZOOM_ACCOUNT_ID` ほか5キー） | 任意 | 管理画面から書込専用で設定 |
+| `SNAPSHOT_GEN` | 自動 | 完成品の世代。アプリが書込のたびに更新する。手で編集しない |
+| `SNAPSHOT_MAX_AGE_MIN` | 任意 | 完成品を使う最大の経過分数（既定10） |
+| `SNAPSHOT_READ_MODE` | 任意 | `sheetsApi` で作り直し時の読込を Sheets API の一括読込にする（未設定＝SpreadsheetApp） |
+| `KEEP_WARM_HOURS` / `KEEP_WARM_DAYS` | 任意 | `keepWarm` が動く時間帯・曜日（既定 8〜20時・毎日） |
+| `SCHEMA_VERSION_APPLIED` | 自動 | 適用済みのスキーマ版（v1.13.0〜。削除すると次回起動時に移行確認を再実行） |
+
 ### 13.2 技術環境のまとめ
 
 - ランタイム：GAS V8、タイムゾーン `Etc/GMT-9`（JST）。
-- Advanced Services：Gmail v1、Calendar v3。
-- フロント：React 18.2.0 固定、lucide-react 0.330.0、Tailwind（CDN）、FullCalendar 6.1.18（グローバルバンドル）、Babel standalone（`type="text/babel" data-type="module" data-presets="react"`）。
-- ファイル構成：`index.html` / `gas/`（バックエンド・役割別）/ `appsscript.json`（`src/` は作らない、`temp/` は配布しない）。
+- Advanced Services：Gmail v1、Calendar v3、Sheets v4。
+- フロント（本番）：ビルドで React 18.2.0・lucide-react 0.330.0 を同梱、使用クラスだけの Tailwind CSS を埋め込み、FullCalendar 6.1.18（グローバルバンドル・SRI 付き遅延読込）。
+- フロント（開発時の原本）：Babel standalone（`type="text/babel" data-type="module" data-presets="react"`）、importmap（`?deps=react@18.2.0`）、Tailwind（CDN）。
+- ファイル構成：`index.html`（原本）/ `gas/`（バックエンド・役割別12ファイル）/ `appsscript.json` / `dist/`（ビルド成果物・Git 対象外）/ `tools/`（ビルド・デプロイ・同期チェック）。`src/` は作らない、`temp/` は配布しない。
 
 ### 13.3 改訂履歴
 
@@ -688,6 +722,7 @@ Web App の設定は**必ず `executeAs: USER_ACCESSING` / `access: DOMAIN`** �
 | 1.0 | 2026/06/07 | v1.12.4 | 初版（構築仕様の要件・受け入れ基準を定義） |
 | 2.0 | 2026/06/07 | v1.12.4 | 単独完結・人間可読版へ全面改稿。データモデル全列・全機能・全設計判断・構築・運用を内包し、セキュリティを独立章として拡充。外部文書への参照依存を解消 |
 | 2.1 | 2026/06/07 | v1.12.4 | 実コード（`コード.js`/`index.html`）と全面照合し整合性を検証。`updateSupportHistory` は権限チェック済みであることを確認し、誤った「担当者チェックなし」記述を撤回。関数の権限分類（管理者専用／担当者ベース）を実装どおりに修正。セキュリティ残課題をスプレッドシート共有境界の観点へ是正 |
+| 2.2 | 2026/12/04 | v1.14.0 | v1.13.0・v1.14.0 の変更を本文へ反映し、表紙の追補を廃止。本番ビルド（ADR-013）、`SPREADSHEET_ID` と Zoom 秘密情報のスクリプトプロパティ化（ADR-014）、初期データの完成品配信と `keepWarm`・「最新に更新」（ADR-015）、バックエンドの役割別12ファイル（ADR-016）、公開関数の権限確認（SEC-01b）、Sheets Advanced Service、スクリプトプロパティ一覧、テスト・CI の記述を更新 |
 
 ---
 
