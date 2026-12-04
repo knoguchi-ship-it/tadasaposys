@@ -256,6 +256,10 @@ function checkMechanisms(r) {
   for (const f of ['tools/build.js', 'tools/deploy.js']) {
     if (!exists(f)) r.error('仕組み', f + ' がない');
   }
+  // 仕様書の Google ドキュメント同期（ADR-017。AI_RULES グランドルール6）
+  for (const f of ['tools/spec-doc-sync.gs', 'tools/README-spec-doc-sync.md']) {
+    if (!exists(f)) r.error('仕組み', f + ' がない');
+  }
   const scripts = JSON.parse(read('package.json')).scripts || {};
   for (const k of ['build', 'deploy', 'check']) {
     if (!scripts[k]) r.error('仕組み', `package.json に npm run ${k} がない`);

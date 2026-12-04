@@ -9,9 +9,9 @@
 
 ## 📌 次の担当者へ（最初にこの節だけ読めば現状が掴めます）
 
-> **現在地:** v1.14.0 / 本番 @159（v1.12.13） / 単体 190件 / E2E 75件
+> **現在地:** v1.14.0 / 本番 @159（v1.12.13） / 単体 210件 / E2E 75件
 >
-> 版・本番デプロイ番号・テスト件数は**この1行だけ**に書く（本文に書き写さない。AI_RULES.md グランドルール6）。`npm run check` がこの行を package.json・実テスト・§1・§8 と照合する。最終確認 2026/11/28（単体・E2E 全合格、`npm run check` エラー0）。
+> 版・本番デプロイ番号・テスト件数は**この1行だけ**に書く（本文に書き写さない。AI_RULES.md グランドルール6）。`npm run check` がこの行を package.json・実テスト・§1・§8 と照合する。最終確認 2026/12/04（単体・E2E 全合格、`npm run check` エラー0）。
 > ⚠️ デプロイ直後の運用確認として、GAS デプロイ管理画面で Webapp 設定（実行＝アクセスしているユーザー／アクセス＝NPO法人タダカヨ内の全員）をブラウザで目視確認すること（CLIでは確認不可）。
 
 > **2026/10/10 追記: v1.12.13（申込通知チャットへのリンク）を本番 @159 にデプロイ済み（固定 deploymentId / URL 不変）。** bot 側も反映済み（2026/10/10: CHAT_WEBHOOK_URL 設定・コード push・bot 担当メンバーのアカウントでトリガー新規作成）。タダサポのスプシの「チャット連携」シートと IMPORTRANGE も設定済み。**実申込で、通知が1回だけ届くこと・リンクが表示されスレッドが開くことを確認済み**（2026/10/10）。旧トリガーにも権限があり、切替時に通知が二重化したため、bot に重複防止を追加済み。**残り: 旧トリガー（別メンバー作成）の削除のみ**（重複防止があるため急ぎではない）。
@@ -28,6 +28,7 @@ keepWarm（DB の温め）では効果が薄かったため、画面を開くた
 |---|---|
 | ブランチ | `feat/v1.14.0-snapshot`（`feat/v1.13.0-perf-security` の上。ローカルのみ・未 push） |
 | 実装 | 完成品の保存・読出し・世代番号による無効化（書込を行う公開関数 39個を `runWrite_` で包む）・`keepWarm` を完成品の作り直しに変更・「最新に更新」ボタン・下書きバッジの遅延取得（`getMyDraftCaseIds`）・Sheets API 一括読込（`SNAPSHOT_READ_MODE=sheetsApi`、既定オフ）・診断 `diagnoseSheetsApiRead`（`perfProbeSheetsApi` を置き換え） |
+| 仕様書の Google ドキュメント（2026/12/04） | 5タブ（総合仕様書・詳細設計書・設計判断記録・要件定義・更新履歴）の配布用の写しを作成（初版はブラウザで貼り付け）。総合仕様書を 2.2（v1.14.0 対応）に改訂。以後の更新は単独の GAS `tools/spec-doc-sync.gs` の `syncSpecDoc`（GitHub の docs/ から全タブを置き換え・URL 不変。ADR-017）。**単独 GAS プロジェクトの準備（`tools/README-spec-doc-sync.md` の「準備」）は未実施**。正本は docs/ のまま（AI_RULES グランドルール6） |
 | 権限確認の是正（2026/11/28） | 権限確認の無い公開関数が約25個あったのを是正（SDD SEC-01b）。内部専用5関数を非公開化（`getStaffByEmail_` 等）、画面から呼ぶ `getAllCasesJoined`・`getScheduleAvailability`・`checkScheduleConflict` にタダメン確認、GAS エディタで実行する保守用関数に管理者確認（`runAdminWrite_`）。検査は `tests/unit/public-auth-guard.test.js` |
 | バックエンドの分割（2026/11/28） | `コード.js` を `gas/` の役割別12ファイルに分割（ADR-016）。手で実行する関数は `gas/00_管理者メニュー.js`。処理の中身は不変（全宣言がコメント以外一致を機械確認）。**テスト用デプロイ @165 は分割前**。次に push すると GAS 上の旧「コード」は12ファイルに置き換わる（`clasp push --force` がファイル一式を置き換えるため。GAS エディタを開き直す） |
 | テスト | ローカルの単体・E2E は合格（冒頭の現在地）。**GAS 実機では未検証** |
@@ -245,7 +246,7 @@ tadasaposys/
 └── docs/
     ├── SDD.md              ← 設計書
     ├── HANDOVER.md         ← 本ドキュメント
-    ├── ADR.md              ← アーキテクチャ判断記録（ADR-001〜016）
+    ├── ADR.md              ← アーキテクチャ判断記録（ADR-001〜017）
     ├── RUNBOOK.md          ← 運用手順書
     ├── Manual.md           ← 操作マニュアル
     ├── RD.md               ← 要件定義
@@ -478,7 +479,7 @@ E2E は既定で `dist/`（本番ビルド）を検証する。原本を検証�
 npm run test:unit  # 件数は冒頭の現在地 / 約1秒
 ```
 
-対象: `getFiscalYear_` / `sanitizeForSheet_` / `parseNullablePositiveInteger_` / `normalizeEmail_` / `parseBoolean_` 等の純粋関数（`business-logic.test.js`）と、同期チェックの検査ロジック（`check-sync.test.js`）、PreToolUse フックの判定（`guard.test.js`）、本番ビルドとデプロイ事前検査（`build-deploy.test.js`）。件数照合のため `test.each` は使わず1件ずつ `test()` で書く
+対象: `getFiscalYear_` / `sanitizeForSheet_` / `parseNullablePositiveInteger_` / `normalizeEmail_` / `parseBoolean_` 等の純粋関数（`business-logic.test.js`）と、同期チェックの検査ロジック（`check-sync.test.js`）、PreToolUse フックの判定（`guard.test.js`）、本番ビルドとデプロイ事前検査（`build-deploy.test.js`）、仕様書の Google ドキュメント同期の変換と更新履歴の組み立て（`spec-doc-sync.test.js`・ADR-017）。件数照合のため `test.each` は使わず1件ずつ `test()` で書く
 
 ### ドキュメント同期チェック
 
@@ -802,7 +803,7 @@ G1（グランドルール見直し）は 2026/05/28 に完了。**2026/11/25 �
 
 ### 6. 困ったとき
 
-- **設計の意図を知りたい**: `docs/ADR.md`（ADR-001〜016）
+- **設計の意図を知りたい**: `docs/ADR.md`（ADR-001〜017）
 - **データモデルの詳細**: `docs/SDD.md` §1
 - **デプロイ事故対応**: `docs/RUNBOOK.md` §4-5
 - **コードの場所を探す**: バックエンドは `gas/` の役割別ファイル（v1.14.0〜。手で実行する関数は `00_管理者メニュー.js`）/ `index.html` は約5400行・1ファイル（モックデータも含む）。`docs/HANDOVER.md` §5 にバックエンド関数一覧あり

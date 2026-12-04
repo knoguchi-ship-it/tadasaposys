@@ -6,6 +6,13 @@
 - **総合仕様書（`docs/BUILD_SPEC.md`）を 2.2 に改訂し、v1.14.0 に追いつかせた。** 表紙の対象版が v1.12.4 のままで v1.14.0 の追補も改訂履歴もなかったため。v1.13.0・v1.14.0 の変更（本番ビルド・秘密情報のスクリプトプロパティ化・完成品配信と `keepWarm`・役割別12ファイル・公開関数の権限確認・Sheets Advanced Service）を本文へ反映し、スクリプトプロパティ一覧と改訂履歴を追加。
 - **仕様書の Google ドキュメント（配布用の写し）の運用を AI_RULES に追加。** 正本は `docs/`。タブは総合仕様書・詳細設計書・設計判断記録・要件定義・更新履歴。共有範囲は組織内で閲覧者。
 
+### Added
+- **仕様書の Google ドキュメント同期 `tools/spec-doc-sync.gs`（ADR-017）。** 単独の GAS で `syncSpecDoc` を実行すると、GitHub の `docs/` と `CHANGELOG.md` から5タブ（総合仕様書・詳細設計書・設計判断記録・要件定義・更新履歴）を置き換える（URL 不変・罫線つきの表・5タブ分の準備が揃ってから書き換え）。更新履歴タブは各仕様書の改訂履歴と CHANGELOG 全文から毎回組み立てる。リポジトリの URL とドキュメント ID はスクリプトプロパティ（`SOURCE_BASE_URL`・`TARGET_DOC_ID`）。手順は `tools/README-spec-doc-sync.md`。
+- 単体テスト `tests/unit/spec-doc-sync.test.js`（20件。Markdown→HTML・更新履歴の組み立て・タブの対応・実値を書かないこと）。`npm run check` が同期スクリプトの実在を検査。
+
+### Removed
+- `tools/build-spec-doc-sync.gs`・`tools/README-doc-sync.md`（2026-06-07 の、総合仕様書だけを先頭タブへ文字の表で同期する版。AI_RULES に載っておらず未使用だった）。上の同期に置き換え。
+
 ---
 
 ## [1.14.0] - 2026-11-27（本番未反映）

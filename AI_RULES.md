@@ -25,7 +25,7 @@ index.html      — フロントエンドの原本（React SPA、モックデー
 gas/            — バックエンド（GAS サーバーサイド）。役割別の「2桁番号_名前.js」12ファイル（ADR-016）。00_管理者メニュー.js は GAS エディタから手で実行する関数だけ
 appsscript.json — GASマニフェスト
 dist/           — 本番ビルド成果物（npm run build が生成。Git 対象外。clasp はここを push。ADR-013）
-tools/          — ビルド・デプロイ・同期チェック（build.js / deploy.js / check-sync.js）
+tools/          — ビルド・デプロイ・同期チェック（build.js / deploy.js / check-sync.js）・仕様書の Google ドキュメント同期（spec-doc-sync.gs。単独の GAS 用・本番 GAS には入れない。ADR-017）
 AI_RULES.md     — 本ファイル（AI 共通ルールの正本）
 CLAUDE.md / AGENTS.md — 各エージェントの入口（本ファイルを読ませるだけ。ルールを書かない）
 ```
@@ -280,7 +280,7 @@ DRY原則を守り、共通化できる処理を重複実装しない。新設�
 
 **デプロイ記録:** 本番へ反映したら、現在地の行と §1 本番デプロイバージョンを更新する。テストを追加・削除したら、現在地の件数と §8 のスペック一覧を更新する。
 
-**仕様書の Google ドキュメント（2026-12-04 決定）:** 仕様書の正本はリポジトリの `docs/` とする。Google ドキュメント「タダサポ管理システム 仕様書（vX.Y.Z）」は、人が読むための配布用の写しで、直接編集しない。タブは 総合仕様書（`docs/BUILD_SPEC.md`）・詳細設計書（`docs/SDD.md`）・設計判断記録（`docs/ADR.md`）・要件定義（`docs/RD.md`）・更新履歴（`CHANGELOG.md` 全文と各仕様書の改訂履歴）。版を出したとき（版数を上げたとき）に `docs/` から作り直し、文書の冒頭に元にした版を書く。本番の識別子・個人名を入れない（グランドルール3）。共有範囲は基準表のとおり。
+**仕様書の Google ドキュメント（2026-12-04 決定）:** 仕様書の正本はリポジトリの `docs/` とする。Google ドキュメント「タダサポ管理システム 仕様書（vX.Y.Z）」は、人が読むための配布用の写しで、直接編集しない。タブは 総合仕様書（`docs/BUILD_SPEC.md`）・詳細設計書（`docs/SDD.md`）・設計判断記録（`docs/ADR.md`）・要件定義（`docs/RD.md`）・更新履歴（`CHANGELOG.md` 全文と各仕様書の改訂履歴）。版を出したとき（版数を上げて GitHub に push したとき）に、単独の GAS `tools/spec-doc-sync.gs` の `syncSpecDoc` を実行して全タブを置き換える（URL は不変。各タブの冒頭に元にした版が入る。手順は `tools/README-spec-doc-sync.md`、設計は ADR-017）。リポジトリの URL・ドキュメント ID はその GAS のスクリプトプロパティに置き、リポジトリに書かない。本番の識別子・個人名を入れない（グランドルール3）。共有範囲は基準表のとおり。
 
 作業チェック:
 - [ ] バージョン同期対象と CHANGELOG / HANDOVER / Manual の必要箇所を同期
@@ -292,6 +292,7 @@ DRY原則を守り、共通化できる処理を重複実装しない。新設�
 
 仕組み:
 - 導入済み: `npm run check`（`tools/check-sync.js`。版数・HANDOVER 現在地・IDX・ADR 件数・仕組みの実在・識別子の残存・origin との差を検査）
+- 導入済み: 仕様書の Google ドキュメント同期 `tools/spec-doc-sync.gs`（ADR-017。人が版ごとに実行する。変換と更新履歴の組み立ては単体テスト `tests/unit/spec-doc-sync.test.js` で保証）
 - 導入済み: 自動実行は3か所に限る — git の pre-commit（`.githooks/pre-commit`。エラーでコミットを止める。`npm install` 時に `core.hooksPath` を自動設定）、Claude Code の SessionStart フック（`startup`/`clear` 時に結果を文脈へ渡すだけで止めない）、CI
 - 採用しない: Stop フック（応答のたびに走り重くなる。pre-commit と SessionStart で足りる）。フックは「強制が必要な場面に必要最小限」とし、追加するときは実行頻度と所要時間を確認して本欄に理由を書く
 - 導入予定: コード変更時の CHANGELOG / テスト未更新の検出
@@ -460,7 +461,7 @@ npm run deploy
 | `CLAUDE.md` / `AGENTS.md` | Claude Code / Codex の入口（本ファイルを読ませるだけ） | AI |
 | `docs/SDD.md` | システム詳細設計書（仕様の正本） | AI・開発者 |
 | `docs/HANDOVER.md` | 引き継ぎ書（現在地・残作業） | 開発者 |
-| `docs/ADR.md` | アーキテクチャ判断記録（ADR-001〜016） | AI・開発者 |
+| `docs/ADR.md` | アーキテクチャ判断記録（ADR-001〜017） | AI・開発者 |
 | `docs/RUNBOOK.md` | 運用手順書（デプロイ・障害対応） | 開発者・運用者 |
 | `docs/Manual.md` | 操作マニュアル | エンドユーザー |
 | `docs/RD.md` | 要件定義 | 参照用 |
